@@ -3,151 +3,186 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Secure P2P HD Link</title>
+    <title>Secure P2P HD Link v2</title>
     
-    <!-- Tailwind CSS (CDN) -->
     <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Lucide Icons (CDN) -->
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <!-- Custom Styles -->
     <style>
         body {
-            background-color: #0f172a; /* Slate 900 */
+            background-color: #0f172a;
             color: white;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             overflow: hidden; 
         }
-        video { object-fit: cover; }
+        /* Změna na 'contain' zajistí, že se video neořízne, když máte jiný poměr stran (PC vs Mobil) */
+        video { object-fit: contain; background: black; }
         .mirror { transform: scaleX(-1); }
-        .fade-in { animation: fadeIn 0.5s ease-in-out; }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
+        
+        .fade-enter { opacity: 0; transform: translateY(20px); }
+        .fade-enter-active { opacity: 1; transform: translateY(0); transition: opacity 300ms, transform 300ms; }
+        .fade-exit { opacity: 1; }
+        .fade-exit-active { opacity: 0; transition: opacity 300ms; }
+
+        /* Custom scrollbar pro chat/logs pokud by byl třeba */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
     </style>
 </head>
-<body class="h-screen w-screen flex flex-col">
+<body class="h-screen w-screen flex flex-col relative">
 
-    <!-- HEADER -->
-    <header class="px-6 py-4 flex justify-between items-center bg-slate-900/90 backdrop-blur border-b border-slate-800 z-50">
-        <div class="flex items-center gap-3">
-            <i data-lucide="shield-check" class="text-emerald-500"></i>
-            <h1 class="font-bold text-lg tracking-wide">P2P <span class="text-slate-400 font-normal">SecureLink</span></h1>
+    <!-- HEADER (Status) -->
+    <div id="connection-status" class="absolute top-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-500 opacity-0 pointer-events-none">
+        <div class="px-4 py-2 rounded-full bg-slate-900/80 backdrop-blur border border-slate-700 flex items-center gap-2 text-xs font-mono shadow-xl">
+            <div id="status-dot" class="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></div>
+            <span id="status-text" class="text-slate-300">Connecting...</span>
         </div>
-        <div id="status-badge" class="hidden px-3 py-1 rounded-full text-xs font-mono bg-slate-800 text-slate-400 flex items-center gap-2">
-            <div class="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></div>
-            <span id="status-text">Connecting...</span>
-        </div>
-    </header>
+    </div>
 
-    <!-- MAIN CONTAINER -->
-    <main class="flex-1 relative overflow-hidden flex flex-col justify-center items-center p-4">
+    <!-- MAIN UI LAYERS -->
+    <main class="flex-1 relative w-full h-full flex flex-col justify-center items-center">
         
-        <!-- SCENE: HOME -->
-        <div id="scene-home" class="w-full max-w-4xl grid md:grid-cols-2 gap-6 fade-in">
-            <!-- Create Room -->
-            <div class="bg-slate-800 p-8 rounded-2xl border border-slate-700 hover:border-blue-500 transition-all shadow-xl group cursor-pointer" onclick="createRoom()">
-                <div class="bg-blue-500/20 w-12 h-12 rounded-xl flex items-center justify-center mb-6 text-blue-400 group-hover:scale-110 transition-transform">
-                    <i data-lucide="video"></i>
+        <!-- 1. HOME SCREEN -->
+        <div id="scene-home" class="w-full max-w-lg p-6 flex flex-col gap-6 z-10 transition-all duration-500">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center p-4 bg-blue-500/10 rounded-2xl mb-4 ring-1 ring-blue-500/20">
+                    <i data-lucide="shield-check" class="w-8 h-8 text-blue-400"></i>
                 </div>
-                <h2 class="text-2xl font-bold mb-2">Založit HD hovor</h2>
-                <p class="text-slate-400 text-sm leading-relaxed">
-                    Vytvoří novou P2P relaci (SDP Offer). Optimalizováno pro max bitrate a 60fps.
-                </p>
+                <h1 class="text-3xl font-bold tracking-tight">Secure Link <span class="text-blue-500">V2</span></h1>
+                <p class="text-slate-400 mt-2 text-sm">End-to-End Encrypted • Adaptive Bitrate • No-Log</p>
             </div>
 
-            <!-- Join Room -->
-            <div class="bg-slate-800 p-8 rounded-2xl border border-slate-700 hover:border-emerald-500 transition-all shadow-xl">
-                <div class="bg-emerald-500/20 w-12 h-12 rounded-xl flex items-center justify-center mb-6 text-emerald-400">
-                    <i data-lucide="smartphone"></i>
+            <button onclick="createRoom()" class="group relative w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-4 rounded-xl flex items-center gap-4 transition-all overflow-hidden">
+                <div class="absolute inset-0 bg-gradient-to-r from-blue-600/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <div class="bg-blue-500/20 p-3 rounded-lg text-blue-400"><i data-lucide="video"></i></div>
+                <div class="text-left">
+                    <div class="font-semibold text-white">Založit hovor</div>
+                    <div class="text-xs text-slate-400">Jsem na PC / Mám lepší připojení</div>
                 </div>
-                <h2 class="text-2xl font-bold mb-2">Připojit se</h2>
-                <p class="text-slate-400 text-sm mb-6">
-                    Zadej ID místnosti pro přímé spojení.
-                </p>
-                <div class="flex gap-2">
-                    <input type="text" id="room-id-input" placeholder="Vlož ID místnosti..." class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 font-mono text-white">
-                    <button onclick="joinRoom()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg font-medium transition-colors">
-                        Join
-                    </button>
+                <i data-lucide="chevron-right" class="ml-auto text-slate-500"></i>
+            </button>
+
+            <button onclick="joinRoom()" class="group relative w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-4 rounded-xl flex items-center gap-4 transition-all">
+                <div class="bg-emerald-500/20 p-3 rounded-lg text-emerald-400"><i data-lucide="smartphone"></i></div>
+                <div class="text-left flex-1">
+                    <div class="font-semibold text-white">Připojit se</div>
+                    <input type="text" id="room-id-input" placeholder="Vlož ID místnosti..." 
+                           class="mt-1 w-full bg-slate-900 border border-slate-600 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:border-emerald-500 text-white placeholder-slate-600"
+                           onclick="event.stopPropagation()">
                 </div>
-            </div>
+                <div onclick="joinRoomAction()" class="p-2 bg-emerald-600 rounded-lg hover:bg-emerald-500 cursor-pointer shadow-lg shadow-emerald-900/20">
+                    <i data-lucide="arrow-right" class="text-white w-4 h-4"></i>
+                </div>
+            </button>
+            
+            <!-- Error Log Area -->
+            <div id="error-log" class="hidden mt-4 p-3 bg-red-900/20 border border-red-900/50 rounded-lg text-red-200 text-xs font-mono break-all"></div>
         </div>
 
-        <!-- SCENE: LOBBY -->
-        <div id="scene-lobby" class="hidden flex-col items-center text-center max-w-md w-full fade-in">
-            <div class="relative mb-8">
-                <div class="absolute inset-0 bg-blue-500 blur-xl opacity-20 rounded-full animate-pulse"></div>
-                <div class="relative bg-slate-800 p-6 rounded-full border border-slate-700">
-                    <i data-lucide="loader-2" class="w-12 h-12 text-blue-400 animate-spin"></i>
+        <!-- 2. LOBBY (WAITING) -->
+        <div id="scene-lobby" class="hidden flex-col items-center justify-center text-center p-6 z-10 w-full max-w-md animate-in fade-in zoom-in duration-300">
+            <div class="relative w-20 h-20 mb-6">
+                <div class="absolute inset-0 border-4 border-blue-500/30 rounded-full animate-ping"></div>
+                <div class="absolute inset-0 border-4 border-t-blue-500 rounded-full animate-spin"></div>
+            </div>
+            <h2 class="text-xl font-bold">Čekám na připojení...</h2>
+            <p class="text-slate-400 text-sm mt-2 mb-6">Pošli toto ID druhé straně:</p>
+            
+            <button onclick="copyRoomId()" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-4 flex items-center gap-3 hover:border-blue-500 transition-colors group">
+                <code id="generated-room-id" class="flex-1 font-mono text-blue-400 text-lg tracking-wider text-center group-hover:scale-105 transition-transform">...</code>
+                <i data-lucide="copy" class="text-slate-500 group-hover:text-white"></i>
+            </button>
+            
+            <button onclick="location.reload()" class="mt-8 text-slate-500 hover:text-white text-sm">Zrušit</button>
+        </div>
+
+        <!-- 3. ACTIVE CALL -->
+        <div id="scene-call" class="hidden absolute inset-0 bg-black">
+            <!-- Remote Video (Main) -->
+            <video id="remote-video" autoplay playsinline class="w-full h-full"></video>
+            
+            <!-- Audio Only Placeholder (když není video) -->
+            <div id="audio-placeholder" class="hidden absolute inset-0 flex items-center justify-center bg-slate-900">
+                <div class="flex flex-col items-center animate-pulse">
+                    <div class="w-24 h-24 rounded-full bg-slate-800 flex items-center justify-center border-2 border-slate-600">
+                        <i data-lucide="mic" class="w-10 h-10 text-slate-400"></i>
+                    </div>
+                    <span class="mt-4 text-slate-400 font-mono">Audio Only Call</span>
                 </div>
             </div>
-            <h2 class="text-xl font-bold mb-2">Místnost vytvořena</h2>
-            <p class="text-slate-400 text-sm mb-6">Čekám na odpověď (SDP Answer) od protistrany...</p>
-            
-            <div class="w-full bg-slate-900 border border-slate-700 rounded-xl p-4 flex items-center gap-3 mb-6">
-                <code id="generated-room-id" class="flex-1 font-mono text-emerald-400 text-lg break-all">...</code>
-                <button onclick="copyRoomId()" class="p-2 hover:bg-slate-800 rounded-lg text-slate-400 transition-colors" title="Zkopírovat">
-                    <i data-lucide="copy"></i>
+
+            <!-- Local Video (PIP) - Draggable look (fixed for now) -->
+            <div id="local-video-wrapper" class="absolute top-4 right-4 w-28 md:w-48 aspect-[9/16] md:aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border border-white/10 transition-all hover:scale-105 z-20">
+                <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover mirror"></video>
+                <!-- Switch Cam Button (Only visible on mobile/touch) -->
+                <button onclick="switchCamera()" class="absolute bottom-2 right-2 p-1.5 bg-black/60 rounded-full text-white backdrop-blur hover:bg-white/20">
+                    <i data-lucide="refresh-cw" class="w-3 h-3"></i>
                 </button>
             </div>
 
-            <button onclick="location.reload()" class="text-red-400 text-sm hover:text-red-300">Zrušit</button>
-        </div>
+            <!-- COLLAPSIBLE CONTROLS ISLAND -->
+            <div id="controls-island" class="absolute bottom-8 left-1/2 -translate-x-1/2 bg-slate-900/90 backdrop-blur-xl border border-slate-700 rounded-full shadow-2xl transition-all duration-300 z-50 flex items-center p-1.5 gap-1 overflow-hidden" style="max-width: 90vw;">
+                
+                <!-- Expanded Controls -->
+                <div id="controls-expanded" class="flex items-center gap-2 px-2">
+                    <button onclick="toggleMute()" id="btn-mute" class="p-3 md:p-4 rounded-full bg-slate-800 hover:bg-slate-700 text-white transition-all active:scale-95">
+                        <i data-lucide="mic" class="w-5 h-5 md:w-6 md:h-6"></i>
+                    </button>
+                    
+                    <button onclick="hangUp()" class="p-3 md:p-4 rounded-full bg-red-600/90 hover:bg-red-500 text-white shadow-lg shadow-red-500/20 transition-all active:scale-95 mx-1">
+                        <i data-lucide="phone-off" class="w-6 h-6 md:w-7 md:h-7"></i>
+                    </button>
 
-        <!-- SCENE: CALL -->
-        <div id="scene-call" class="hidden absolute inset-0 bg-black z-40">
-            <video id="remote-video" autoplay playsinline class="w-full h-full"></video>
-            
-            <div id="local-video-container" class="absolute top-6 right-6 w-32 md:w-64 aspect-[9/16] md:aspect-video bg-slate-800 rounded-xl overflow-hidden shadow-2xl border border-slate-700/50 transition-all hover:scale-105">
-                <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover mirror"></video>
+                    <button onclick="toggleVideo()" id="btn-video" class="p-3 md:p-4 rounded-full bg-slate-800 hover:bg-slate-700 text-white transition-all active:scale-95">
+                        <i data-lucide="video" class="w-5 h-5 md:w-6 md:h-6"></i>
+                    </button>
+                    
+                    <!-- Camera Switch (Alternative location) -->
+                    <button onclick="switchCamera()" class="md:hidden p-3 rounded-full bg-slate-800 hover:bg-slate-700 text-white transition-all active:scale-95">
+                        <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Collapse Toggle -->
+                <button onclick="toggleControls()" class="p-2 rounded-full hover:bg-white/10 text-slate-400 transition-transform" id="btn-collapse">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
             </div>
 
-            <!-- Nerd Stats -->
-            <div class="absolute top-6 left-6 bg-black/50 backdrop-blur-md px-3 py-2 rounded-lg text-[10px] font-mono text-slate-300 pointer-events-none border border-white/10">
-                <div>RES: <span id="stat-res" class="text-emerald-400">Waiting...</span></div>
-                <div>FPS: <span id="stat-fps" class="text-emerald-400">0</span></div>
-            </div>
-
-            <!-- Controls -->
-            <div class="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-6 bg-slate-900/80 backdrop-blur-xl px-8 py-4 rounded-full border border-white/10 shadow-2xl">
-                <button id="btn-mute" onclick="toggleMute()" class="p-4 rounded-full bg-slate-800 hover:bg-slate-700 text-white transition-all"><i data-lucide="mic"></i></button>
-                <button onclick="hangUp()" class="p-5 rounded-full bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-500/30 transition-all hover:scale-110"><i data-lucide="phone-off"></i></button>
-                <button id="btn-video" onclick="toggleVideo()" class="p-4 rounded-full bg-slate-800 hover:bg-slate-700 text-white transition-all"><i data-lucide="video"></i></button>
+            <!-- Stats Overlay (Minimal) -->
+            <div class="absolute top-4 left-4 flex flex-col gap-1 pointer-events-none opacity-50 text-[10px] font-mono text-white">
+                <span id="stat-res"></span>
+                <span id="stat-fps"></span>
             </div>
         </div>
     </main>
 
-    <!-- APP LOGIC -->
+    <!-- LOGIC -->
     <script type="module">
-        // Import Firebase SDKs from CDN
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getFirestore, collection, doc, setDoc, onSnapshot, updateDoc, addDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
         // ==========================================
-        // 🔥 LIVE CONFIGURATION 🔥
+        // ⚠️ VLOŽ ZDE SVŮJ FIREBASE CONFIG ⚠️
         // ==========================================
         const firebaseConfig = {
-            apiKey: "AIzaSyCmECBSwFLZ2ipsPDq9n19NYiuUbN7G54M",
-            authDomain: "video-call-app-ae87c.firebaseapp.com",
-            projectId: "video-call-app-ae87c",
-            storageBucket: "video-call-app-ae87c.firebasestorage.app",
-            messagingSenderId: "1071384483322",
-            appId: "1:1071384483322:web:68929da748862695570043"
+            // ... tvůj config ...
+             apiKey: "AIzaSyCmECBSwFLZ2ipsPDq9n19NYiuUbN7G54M",
+             authDomain: "video-call-app-ae87c.firebaseapp.com",
+             projectId: "video-call-app-ae87c",
+             storageBucket: "video-call-app-ae87c.firebasestorage.app",
+             messagingSenderId: "1071384483322",
+             appId: "1:1071384483322:web:68929da748862695570043"
         };
         // ==========================================
 
-        // Initialize Firebase
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
-        
         const CALLS_COLLECTION = 'calls'; 
 
-        // WebRTC Config (Public Google STUN servers)
         const servers = {
             iceServers: [
                 { urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }
@@ -159,67 +194,229 @@
         let localStream = null;
         let remoteStream = null;
         let roomId = null;
-        let unsubscribeSnapshot = null;
+        let currentFacingMode = 'user'; // 'user' (front) or 'environment' (back)
+        let isControlsCollapsed = false;
 
-        // DOM Elements
-        const sceneHome = document.getElementById('scene-home');
-        const sceneLobby = document.getElementById('scene-lobby');
-        const sceneCall = document.getElementById('scene-call');
-        const localVideo = document.getElementById('local-video');
-        const remoteVideo = document.getElementById('remote-video');
-        const statusBadge = document.getElementById('status-badge');
-        const statusText = document.getElementById('status-text');
+        // DOM elements
+        const els = {
+            home: document.getElementById('scene-home'),
+            lobby: document.getElementById('scene-lobby'),
+            call: document.getElementById('scene-call'),
+            localVideo: document.getElementById('local-video'),
+            remoteVideo: document.getElementById('remote-video'),
+            status: document.getElementById('connection-status'),
+            controlsExpanded: document.getElementById('controls-expanded'),
+            btnCollapse: document.getElementById('btn-collapse'),
+            errorLog: document.getElementById('error-log')
+        };
 
         window.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
             initAuth();
+            
+            // Auto-hide controls after inactivity
+            let idleTimer;
+            document.addEventListener('mousemove', resetIdle);
+            document.addEventListener('touchstart', resetIdle);
+            
+            function resetIdle() {
+                const island = document.getElementById('controls-island');
+                island.style.opacity = '1';
+                island.style.transform = 'translate(-50%, 0)';
+                clearTimeout(idleTimer);
+                idleTimer = setTimeout(() => {
+                    if (els.call.classList.contains('hidden')) return;
+                    island.style.opacity = '0.3';
+                    island.style.transform = 'translate(-50%, 20px)';
+                }, 5000);
+            }
         });
 
-        // Authenticate anonymously
         async function initAuth() {
             try {
-                updateStatus('Authenticating...', 'yellow');
                 await signInAnonymously(auth);
-                updateStatus('Ready', 'emerald');
-                statusBadge.classList.add('hidden');
-            } catch (error) {
-                console.error("Auth failed:", error);
-                alert("Firebase Auth Error: Zkontroluj, zda máš v konzoli povolený 'Anonymous' sign-in provider.");
+            } catch (e) {
+                logError("Auth failed: " + e.message);
             }
         }
 
-        // Get Media (HD/60fps priority)
-        async function startWebcam() {
-            const highEndConstraints = {
-                video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 }, facingMode: 'user' },
-                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        function logError(msg) {
+            console.error(msg);
+            els.errorLog.textContent = msg;
+            els.errorLog.classList.remove('hidden');
+        }
+
+        // --- MEDIA HANDLING (ENHANCED) ---
+        
+        async function startWebcam(retryWithVideo = true) {
+            // Strategie: 
+            // 1. Zkusit High-res video (ideál)
+            // 2. Pokud failne, zkusit Low-res video
+            // 3. Pokud failne, zkusit Audio only
+            
+            // Důležité: 'ideal' místo 'exact' nebo 'min' umožňuje prohlížeči přizpůsobit se orientaci
+            const hdConstraints = {
+                video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: currentFacingMode },
+                audio: { echoCancellation: true, noiseSuppression: true }
             };
-            const fallbackConstraints = { video: true, audio: true };
+            
+            const vgaConstraints = {
+                video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: currentFacingMode },
+                audio: true
+            };
+
+            const audioOnlyConstraints = {
+                video: false,
+                audio: true
+            };
 
             try {
-                localStream = await navigator.mediaDevices.getUserMedia(highEndConstraints);
-            } catch (err) {
-                console.warn("HD failed, using fallback", err);
+                if (retryWithVideo) {
+                    try {
+                        localStream = await navigator.mediaDevices.getUserMedia(hdConstraints);
+                    } catch (e) {
+                        console.warn("HD failed, trying VGA...");
+                        localStream = await navigator.mediaDevices.getUserMedia(vgaConstraints);
+                    }
+                } else {
+                    throw new Error("Force audio only");
+                }
+            } catch (videoError) {
+                console.warn("Video failed entirely, trying Audio only...", videoError);
                 try {
-                    localStream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
-                } catch (fatalErr) {
-                    alert("Kamera nedostupná. Zkontroluj oprávnění.");
+                    localStream = await navigator.mediaDevices.getUserMedia(audioOnlyConstraints);
+                    // Update UI to show audio only mode
+                    document.getElementById('local-video').style.display = 'none';
+                    document.getElementById('btn-video').innerHTML = '<i data-lucide="video-off"></i>';
+                    document.getElementById('btn-video').classList.add('bg-red-500/20', 'text-red-500');
+                    lucide.createIcons();
+                    alert("Kamera nedostupná. Spouštím pouze zvukový hovor.");
+                } catch (fatalError) {
+                    logError("Nelze přistoupit ani k mikrofonu. Zkontroluj oprávnění.");
                     return null;
                 }
             }
-            localVideo.srcObject = localStream;
+
+            // Pokud máme video track, zobrazíme ho
+            if (localStream.getVideoTracks().length > 0) {
+                els.localVideo.srcObject = localStream;
+            }
+            
             return localStream;
         }
 
-        // Create Room (Offerer)
+        // --- CAMERA SWITCHING ---
+        window.switchCamera = async () => {
+            if (!localStream || localStream.getVideoTracks().length === 0) return;
+            
+            // Toggle mode
+            currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+            
+            // Získání nového streamu s novým módem
+            const newConstraints = {
+                video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: { exact: currentFacingMode } },
+                audio: false // Audio neměníme
+            };
+            
+            try {
+                // Poznámka: Na mobilech někdy 'exact' selže, pokud kamera nepodporuje přesné přepnutí.
+                // Fallback by byl enumerace zařízení, ale facingMode je rychlejší implementace.
+                let newStream;
+                try {
+                    newStream = await navigator.mediaDevices.getUserMedia(newConstraints);
+                } catch(e) {
+                    // Fallback bez 'exact'
+                    newStream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { facingMode: currentFacingMode } 
+                    });
+                }
+                
+                const newVideoTrack = newStream.getVideoTracks()[0];
+
+                // 1. Nahrazení tracku v PeerConnection (pro druhou stranu)
+                if (pc) {
+                    const sender = pc.getSenders().find(s => s.track.kind === 'video');
+                    if (sender) {
+                        sender.replaceTrack(newVideoTrack);
+                    }
+                }
+
+                // 2. Nahrazení tracku v lokálním streamu a videu
+                const oldTrack = localStream.getVideoTracks()[0];
+                localStream.removeTrack(oldTrack);
+                localStream.addTrack(newVideoTrack);
+                els.localVideo.srcObject = localStream;
+                
+                // Stop old track to release hardware
+                oldTrack.stop();
+                
+                // Mirror logic: Selfie = mirror, Back camera = normal
+                if (currentFacingMode === 'environment') {
+                    els.localVideo.classList.remove('mirror');
+                } else {
+                    els.localVideo.classList.add('mirror');
+                }
+
+            } catch (err) {
+                console.error("Camera switch failed:", err);
+                alert("Nelze přepnout kameru.");
+            }
+        };
+
+        // --- CORE WEBRTC ---
+        
+        // Helper pro inicializaci PC
+        function initPeerConnection() {
+            pc = new RTCPeerConnection(servers);
+            
+            // Add local tracks
+            localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+            // Handle remote tracks
+            pc.ontrack = (event) => {
+                if (els.remoteVideo.srcObject !== event.streams[0]) {
+                    els.remoteVideo.srcObject = event.streams[0];
+                    
+                    // Detekce, zda má druhá strana video
+                    if (event.streams[0].getVideoTracks().length === 0) {
+                        document.getElementById('audio-placeholder').classList.remove('hidden');
+                    } else {
+                        // Listener pro případ, že druhá strana vypne kameru v průběhu
+                        event.streams[0].getVideoTracks()[0].onmute = () => document.getElementById('audio-placeholder').classList.remove('hidden');
+                        event.streams[0].getVideoTracks()[0].onunmute = () => document.getElementById('audio-placeholder').classList.add('hidden');
+                    }
+                }
+            };
+
+            // Connection monitoring
+            pc.onconnectionstatechange = () => {
+                const state = pc.connectionState;
+                console.log("Connection State:", state);
+                
+                const badge = document.getElementById('status-dot');
+                const text = document.getElementById('status-text');
+                const wrapper = document.getElementById('connection-status');
+                
+                wrapper.style.opacity = '1';
+                
+                if (state === 'connected') {
+                    badge.className = "w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_theme(colors.emerald.500)]";
+                    text.textContent = "Secure Link Active";
+                    startStats();
+                    setTimeout(() => wrapper.style.opacity = '0', 3000); // Hide after success
+                } else if (state === 'disconnected' || state === 'failed') {
+                    badge.className = "w-2 h-2 rounded-full bg-red-500 animate-pulse";
+                    text.textContent = "Reconnecting...";
+                }
+            };
+        }
+
         window.createRoom = async () => {
             const stream = await startWebcam();
-            if (!stream) return;
+            if (!stream) return; // Error handled inside startWebcam
 
-            pc = new RTCPeerConnection(servers);
-            setupPeerConnection(pc);
+            initPeerConnection();
 
-            // Create DB Reference
             const callDoc = doc(collection(db, CALLS_COLLECTION));
             const offerCandidates = collection(callDoc, 'offerCandidates');
             const answerCandidates = collection(callDoc, 'answerCandidates');
@@ -227,61 +424,52 @@
             roomId = callDoc.id;
             document.getElementById('generated-room-id').textContent = roomId;
             
-            sceneHome.classList.add('hidden');
-            sceneLobby.classList.remove('hidden');
-            sceneLobby.classList.add('flex');
+            toggleScene('lobby');
 
-            pc.onicecandidate = (event) => {
-                if(event.candidate) addDoc(offerCandidates, event.candidate.toJSON());
-            };
+            pc.onicecandidate = (event) => event.candidate && addDoc(offerCandidates, event.candidate.toJSON());
 
             const offerDescription = await pc.createOffer();
             await pc.setLocalDescription(offerDescription);
 
-            const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
-            await setDoc(callDoc, { offer });
+            await setDoc(callDoc, { offer: { sdp: offerDescription.sdp, type: offerDescription.type } });
 
-            unsubscribeSnapshot = onSnapshot(callDoc, (snapshot) => {
+            onSnapshot(callDoc, (snapshot) => {
                 const data = snapshot.data();
                 if (!pc.currentRemoteDescription && data?.answer) {
                     const answerDescription = new RTCSessionDescription(data.answer);
                     pc.setRemoteDescription(answerDescription);
-                    switchToCallMode();
+                    toggleScene('call');
                 }
             });
 
             onSnapshot(answerCandidates, (snapshot) => {
                 snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added') {
-                        pc.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-                    }
+                    if (change.type === 'added') pc.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                 });
             });
         };
 
-        // Join Room (Answerer)
+        window.joinRoomAction = () => window.joinRoom(); // wrapper
+
         window.joinRoom = async () => {
             const inputId = document.getElementById('room-id-input').value.trim();
-            if (!inputId) return alert("Zadej ID!");
+            if (!inputId) return;
             roomId = inputId;
 
             const callDoc = doc(db, CALLS_COLLECTION, roomId);
             const docSnap = await getDoc(callDoc);
-            if(!docSnap.exists()) return alert("Místnost nenalezena.");
+            if(!docSnap.exists()) return alert("Místnost nenalezena");
 
             const stream = await startWebcam();
             if (!stream) return;
 
-            pc = new RTCPeerConnection(servers);
-            setupPeerConnection(pc);
-            switchToCallMode();
+            initPeerConnection();
+            toggleScene('call');
 
             const offerCandidates = collection(callDoc, 'offerCandidates');
             const answerCandidates = collection(callDoc, 'answerCandidates');
 
-            pc.onicecandidate = (event) => {
-                if (event.candidate) addDoc(answerCandidates, event.candidate.toJSON());
-            };
+            pc.onicecandidate = (event) => event.candidate && addDoc(answerCandidates, event.candidate.toJSON());
 
             const offerDescription = docSnap.data().offer;
             await pc.setRemoteDescription(new RTCSessionDescription(offerDescription));
@@ -289,61 +477,91 @@
             const answerDescription = await pc.createAnswer();
             await pc.setLocalDescription(answerDescription);
 
-            const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
-            await updateDoc(callDoc, { answer });
+            await updateDoc(callDoc, { answer: { type: answerDescription.type, sdp: answerDescription.sdp } });
 
             onSnapshot(offerCandidates, (snapshot) => {
                 snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added') {
-                        pc.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-                    }
+                    if (change.type === 'added') pc.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                 });
             });
         };
 
-        function setupPeerConnection(peerConn) {
-            localStream.getTracks().forEach(track => peerConn.addTrack(track, localStream));
-            peerConn.ontrack = (event) => {
-                if (remoteVideo.srcObject !== event.streams[0]) {
-                    remoteVideo.srcObject = event.streams[0];
-                }
-            };
-            peerConn.onconnectionstatechange = () => {
-                if (peerConn.connectionState === 'connected') {
-                    updateStatus('Encrypted P2P', 'emerald');
-                    startStats();
-                } else if (peerConn.connectionState === 'disconnected') location.reload();
-            };
-        }
+        // --- UI UTILS ---
 
-        // UI Utils
-        function switchToCallMode() {
-            sceneHome.classList.add('hidden');
-            sceneLobby.classList.add('hidden');
-            sceneLobby.classList.remove('flex');
-            sceneCall.classList.remove('hidden');
-            statusBadge.classList.remove('hidden');
-        }
-        function updateStatus(text, color) {
-            statusBadge.classList.remove('hidden');
-            statusText.textContent = text;
-            statusBadge.querySelector('div').className = `w-2 h-2 rounded-full bg-${color}-500 ${text.includes('...')?'animate-pulse':''}`;
-        }
-        window.copyRoomId = () => {
-            navigator.clipboard.writeText(roomId).then(() => alert("Zkopírováno!")).catch(console.error);
+        window.toggleControls = () => {
+            isControlsCollapsed = !isControlsCollapsed;
+            const container = els.controlsExpanded;
+            const btn = els.btnCollapse;
+            
+            if (isControlsCollapsed) {
+                container.style.display = 'none';
+                btn.innerHTML = '<i data-lucide="more-horizontal"></i>';
+            } else {
+                container.style.display = 'flex';
+                btn.innerHTML = '<i data-lucide="chevron-right"></i>';
+            }
+            lucide.createIcons();
         };
+
         window.toggleMute = () => {
-            localStream.getAudioTracks()[0].enabled = !localStream.getAudioTracks()[0].enabled;
-            document.getElementById('btn-mute').classList.toggle('bg-red-600');
+            const audioTrack = localStream.getAudioTracks()[0];
+            if (!audioTrack) return;
+            audioTrack.enabled = !audioTrack.enabled;
+            const btn = document.getElementById('btn-mute');
+            if (!audioTrack.enabled) {
+                btn.classList.add('bg-red-500', 'text-white');
+                btn.classList.remove('bg-slate-800');
+                btn.innerHTML = '<i data-lucide="mic-off"></i>';
+            } else {
+                btn.classList.remove('bg-red-500');
+                btn.classList.add('bg-slate-800');
+                btn.innerHTML = '<i data-lucide="mic"></i>';
+            }
+            lucide.createIcons();
         };
+
         window.toggleVideo = () => {
-            localStream.getVideoTracks()[0].enabled = !localStream.getVideoTracks()[0].enabled;
-            document.getElementById('btn-video').classList.toggle('bg-red-600');
+            const videoTrack = localStream.getVideoTracks()[0];
+            if (!videoTrack) return; // Audio only mode
+            videoTrack.enabled = !videoTrack.enabled;
+            const btn = document.getElementById('btn-video');
+            if (!videoTrack.enabled) {
+                btn.classList.add('bg-red-500', 'text-white');
+                btn.classList.remove('bg-slate-800');
+                btn.innerHTML = '<i data-lucide="video-off"></i>';
+            } else {
+                btn.classList.remove('bg-red-500');
+                btn.classList.add('bg-slate-800');
+                btn.innerHTML = '<i data-lucide="video"></i>';
+            }
+            lucide.createIcons();
         };
+
         window.hangUp = () => {
             if(pc) pc.close();
+            if(localStream) localStream.getTracks().forEach(t => t.stop());
             location.reload();
         };
+
+        window.copyRoomId = () => {
+            navigator.clipboard.writeText(roomId);
+            const codeEl = document.getElementById('generated-room-id');
+            const original = codeEl.textContent;
+            codeEl.textContent = "COPIED!";
+            codeEl.classList.add("text-green-500");
+            setTimeout(() => {
+                codeEl.textContent = original;
+                codeEl.classList.remove("text-green-500");
+            }, 1500);
+        };
+
+        function toggleScene(sceneName) {
+            ['home', 'lobby', 'call'].forEach(s => els[s].classList.add('hidden'));
+            if(sceneName === 'home') els.home.classList.remove('hidden');
+            if(sceneName === 'lobby') { els.lobby.classList.remove('hidden'); els.lobby.classList.add('flex'); }
+            if(sceneName === 'call') els.call.classList.remove('hidden');
+        }
+
         function startStats() {
             setInterval(async () => {
                 if(!pc) return;
@@ -351,7 +569,7 @@
                 stats.forEach(report => {
                     if (report.type === 'inbound-rtp' && report.kind === 'video') {
                         if (report.frameWidth) document.getElementById('stat-res').textContent = `${report.frameWidth}x${report.frameHeight}`;
-                        if (report.framesPerSecond) document.getElementById('stat-fps').textContent = Math.round(report.framesPerSecond);
+                        if (report.framesPerSecond) document.getElementById('stat-fps').textContent = "FPS: " + Math.round(report.framesPerSecond);
                     }
                 });
             }, 1000);
